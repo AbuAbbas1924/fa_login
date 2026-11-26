@@ -1,28 +1,36 @@
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import FastAPI
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from fastapi import Depends, FastAPI
+from sqlalchemy import func, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import Field, SQLModel
 
-engine = create_async_engine(os.getenv("DB_URL"), echo=True)
+engine = create_async_engine(os.getenv("DB_URL"))
 
 
 class CreateUser(SQLModel):
     email: str = Field(sa_column_kwargs={"unique": True})
     password: str
-    created_at: datetime | None = Field(
-        default=None, sa_column_kwargs={"default": "now()"}
-    )
 
 
 class User(CreateUser, table=True):
-    id: int = Field(default=None, primary_key=True)
-    modified_at: datetime | None = Field(
-        default=None, sa_column_kwargs={"default": "now()"}
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime | None = Field(
+        default=None, sa_column_kwargs={"server_default": text("now()")}
     )
+    modified_at: datetime | None = Field(
+        default=None,
+        sa_column_kwargs={"server_default": text("now()"), "onupdate": func.now()},
+    )
+
+
+# class UserPublic(SQLModel):
+#     id: int
+#     email: str
+#     created_at: datetime | None
 
 
 async def init_db(retries: int = 5, delay: float = 2.0):
@@ -46,6 +54,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+
+async def get_session() -> AsyncSession:
+    async with session() as sess:
+        yield sess
+
+
+session_dep = Annotated[AsyncSession, Depends(get_session)]
 
 @app.get("/env")
 def env():
@@ -60,3 +77,11 @@ async def test_db():
             return {"db": "working"}
     except Exception as e:
         return {"db": f"error: {e}"}
+
+@app.post("/user", response_model=User)
+async def create_user(data: CreateUser, session: session_dep):
+    user = User.model_validate(data)
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user

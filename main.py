@@ -83,7 +83,7 @@ async def test_db():
         return {"db": f"error: {e}"}
 
 
-_ph = PasswordHasher()  # one shared instance
+_ph = PasswordHasher()
 
 
 async def pw_hasher(pw: str) -> str:

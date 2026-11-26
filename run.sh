@@ -48,7 +48,7 @@ build(){
     docker build -t $FA_BUILD --target dev .
 }
 
-run(){
+api(){
     init_net;
     docker run \
         --rm \

@@ -1,8 +1,11 @@
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, FastAPI
 from sqlalchemy import func, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -64,6 +67,7 @@ async def get_session() -> AsyncSession:
 
 session_dep = Annotated[AsyncSession, Depends(get_session)]
 
+
 @app.get("/env")
 def env():
     return {"database url2": os.getenv("DB_URL")}
@@ -78,9 +82,25 @@ async def test_db():
     except Exception as e:
         return {"db": f"error: {e}"}
 
+
+_ph = PasswordHasher()  # one shared instance
+
+
+async def pw_hasher(pw: str) -> str:
+    return await asyncio.to_thread(_ph.hash, pw)
+
+
+async def pw_verify(hashed: str, pw: str) -> bool:
+    try:
+        return await asyncio.to_thread(_ph.verify, hashed, pw)
+    except VerifyMismatchError:
+        return False
+
+
 @app.post("/user", response_model=User)
 async def create_user(data: CreateUser, session: session_dep):
-    user = User.model_validate(data)
+    # user = User.model_validate(data)
+    user = User(email=data.email, password=await pw_hasher(data.password))
     session.add(user)
     await session.commit()
     await session.refresh(user)

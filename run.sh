@@ -32,7 +32,7 @@ db() {
             --env-file .env \
             -v "$PG_VOL":/var/lib/postgresql \
             --name "$PG_CONTAINER" \
-            $PG_IMAGE > /dev/null
+            $PG_IMAGE > /dev/null 2>&1;
         then
             echo ">>> $PG_CONTAINER has started successfully"
         else
@@ -42,10 +42,34 @@ db() {
     fi
 
     echo -n "waiting for $PG_CONTAINER to be ready"
-    until docker exec $PG_CONTAINER pg_isready -U $POSTGRES_USER -d $POSTGRES_DB > /dev/null; do
+    until docker exec $PG_CONTAINER pg_isready -U $POSTGRES_USER -d $POSTGRES_DB > /dev/null;
+    do
         echo -n "."; sleep 1
     done
-    echo "... $PG_CONTAINER is ready"
+        echo "... $PG_CONTAINER is ready"
+}
+
+cache(){
+    if [ "$(docker ps -q -f name=^$REDIS_CONTAINER$)" ]; then
+        echo ">>> $REDIS_CONTAINER already running"
+    else
+        init_net;
+        docker run \
+            -d \
+            --rm \
+            --network "$NETWORK" \
+            -p $REDIS_PORT:$REDIS_PORT \
+            --env-file .env \
+            -v "$REDIS_VOL":/data \
+            --name $REDIS_CONTAINER \
+            $REDIS_IMAGE > /dev/null 2>&1;
+        echo -n "waiting for $REDIS_CONTAINER to be ready"
+        until docker exec $REDIS_CONTAINER redis-cli ping > /dev/null;
+        do
+            echo -n "."; sleep 1
+        done
+            echo "... $REDIS_CONTAINER is ready"
+    fi
 }
 
 build(){
@@ -63,5 +87,12 @@ api(){
         --name $FA_CONTAINER \
         $FA_IMAGE
 }
+
+all(){
+    db;
+    cache;
+    api;
+}
+
 
 $@

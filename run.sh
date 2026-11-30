@@ -1,11 +1,9 @@
 #!/bin/bash
+set -a
+source .env
+set +a
 
-NETWORK=login-net
-# Container Name
-PG_CONT=login_pg
-PG_VOL=login_pg_vol
-FA_BUILD=login_build
-FA_CONT=login_server
+abc(){ echo $TEST; }
 
 init_net(){
     if docker network inspect "$NETWORK" > /dev/null ; then
@@ -18,34 +16,40 @@ init_net(){
 
 
 init_net2(){
-    docker network insepct "$NETWORK" > /dev/null 2>&1 || docker network create $NETWORK
-}
-
-start_db(){
-    init_net;
-    docker run \
-    -d \
-    --rm \
-    --network $NETWORK \
-    -p 5432:5432 \
-    --env-file .env \
-    -v $PG_VOL:/var/lib/postgresql \
-    --name $PG_CONT \
-    postgres:19rc1-alpine
+    docker network inspect "$NETWORK" > /dev/null 2>&1 && echo ">>> $NETWORK exists" || { docker network create "$NETWORK" > /dev/null 2>&1 && echo ">>> $NETWORK created"; }
 }
 
 db() {
-    if [ "$(docker ps -q -f name=^$PG_CONT$)" ]; then
-        echo ">>> $PG_CONT  already running"
-    elif start_db > /dev/null; then
-        echo ">>> $PG_CONT has started successfully"
+    if [ "$(docker ps -q -f name=^$PG_CONTAINER$)" ]; then
+        echo ">>> $PG_CONTAINER already running"
     else
-        echo ">>> $PG_CONT failed to start, there is a problem with start_db"
+        init_net
+        if docker run \
+            -d \
+            --rm \
+            --network "$NETWORK" \
+            -p $POSTGRES_PORT:$POSTGRES_PORT \
+            --env-file .env \
+            -v "$PG_VOL":/var/lib/postgresql \
+            --name "$PG_CONTAINER" \
+            $PG_IMAGE > /dev/null
+        then
+            echo ">>> $PG_CONTAINER has started successfully"
+        else
+            echo ">>> $PG_CONTAINER failed to start"
+            return 1
+        fi
     fi
+
+    echo -n "waiting for $PG_CONTAINER to be ready"
+    until docker exec $PG_CONTAINER pg_isready -U $POSTGRES_USER -d $POSTGRES_DB > /dev/null; do
+        echo -n "."; sleep 1
+    done
+    echo "... $PG_CONTAINER is ready"
 }
 
 build(){
-    docker build -t $FA_BUILD --target dev .
+    docker build -t $FA_IMAGE --target dev .
 }
 
 api(){
@@ -54,10 +58,10 @@ api(){
         --rm \
         --env-file .env \
         --network $NETWORK \
-        -p 8000:8000 \
+        -p $FA_PORT:$FA_PORT \
         -v ${PWD}:/app \
-        --name $FA_CONT \
-        $FA_BUILD
+        --name $FA_CONTAINER \
+        $FA_IMAGE
 }
 
 $@

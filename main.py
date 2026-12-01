@@ -5,7 +5,8 @@ from fastapi import FastAPI
 from sqlmodel import text
 
 from auth.router import router as auth_router
-from db import engine, init_db, init_redis
+from auth2.router import router as auth2_router
+from db import engine, init_db, init_redis, redis
 
 
 @asynccontextmanager
@@ -14,10 +15,12 @@ async def lifespan(app: FastAPI):
     await init_redis()
     yield
     await engine.dispose()
+    await redis.aclose()
 
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(auth2_router)
 
 
 @app.get("/env")

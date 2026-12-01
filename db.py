@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlmodel import SQLModel
 
 from auth.models import *
+from auth2.models import *
 
 engine = create_async_engine(os.getenv("DB_URL"))
 

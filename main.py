@@ -5,12 +5,13 @@ from fastapi import FastAPI
 from sqlmodel import text
 
 from auth.router import router as auth_router
-from db import engine, init_db
+from db import engine, init_db, init_redis
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    await init_redis()
     yield
     await engine.dispose()
 

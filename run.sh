@@ -28,11 +28,11 @@ db() {
             -d \
             --rm \
             --network "$NETWORK" \
-            -p $POSTGRES_PORT:$POSTGRES_PORT \
+            -p $PG_PORT:$PG_PORT \
             --env-file .env \
             -v "$PG_VOL":/var/lib/postgresql \
             --name "$PG_CONTAINER" \
-            $PG_IMAGE > /dev/null 2>&1;
+            $PG_IMAGE > /dev/null ;
         then
             echo ">>> $PG_CONTAINER has started successfully"
         else

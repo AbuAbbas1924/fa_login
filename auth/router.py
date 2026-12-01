@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from sqlmodel import select
 
-from auth.pw_hash import pw_hasher, pw_verify
+from auth.security import pw_hasher, pw_verify
 from db import session_dep
 
 from .models import CreateUser, User
